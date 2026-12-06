@@ -1,0 +1,6 @@
+{
+  "name": "Run for a Life",
+  "description": "A complete 3D endless runner game set in an ancient jungle temple. Dodge traps, leap over broken bridges, collect coins and gems, and outrun the temple guardian.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
