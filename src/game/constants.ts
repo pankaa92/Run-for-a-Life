@@ -14,7 +14,7 @@ export const LANE_WIDTH = 2.55;
 export const LANE_POSITIONS = [-LANE_WIDTH, 0, LANE_WIDTH] as const;
 export const TRACK_WIDTH = 8.4;
 export const CHUNK_LENGTH = 24;
-export const CHUNKS_AHEAD = 6;
+export const CHUNKS_AHEAD = 5;
 export const CHUNKS_BEHIND = 2;
 
 export const BASE_SPEED = 17.5;

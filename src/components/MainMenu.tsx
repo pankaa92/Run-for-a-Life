@@ -4,6 +4,7 @@ import {
   BookOpen,
   Coins,
   Gem,
+  Info,
   Play,
   Settings,
   Target,
@@ -22,6 +23,7 @@ interface MainMenuProps {
   onOpenHighScores: () => void;
   onOpenHowToPlay: () => void;
   onOpenSettings: () => void;
+  onOpenAbout: () => void;
 }
 
 export const MainMenu: React.FC<MainMenuProps> = ({
@@ -33,6 +35,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   onOpenHighScores,
   onOpenHowToPlay,
   onOpenSettings,
+  onOpenAbout,
 }) => {
   const activeChar = CHARACTERS[progress.selectedCharacter];
   const sigPower = POWERUP_METADATA[activeChar.signaturePower];
@@ -108,21 +111,21 @@ export const MainMenu: React.FC<MainMenuProps> = ({
           <span>Relic Skill: {sigPower.label}</span>
         </p>
 
-        <div className="mt-5 flex w-full max-w-xl flex-col gap-3">
+        <div className="mt-5 flex w-full max-w-2xl flex-col items-center gap-3">
           <button
             type="button"
             onClick={onPlay}
-            className="flex min-h-[54px] w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-amber-500 px-6 py-3.5 font-display text-xl font-bold text-slate-950 transition-transform duration-150 hover:bg-amber-400 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
+            className="flex min-h-[54px] w-full max-w-md cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-amber-500 px-6 py-3.5 font-display text-xl font-bold text-slate-950 transition-transform duration-150 hover:bg-amber-400 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
           >
             <Play className="h-5 w-5 fill-current" />
             <span className="whitespace-nowrap">Run Now</span>
           </button>
 
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+          <div className="flex w-full flex-wrap items-center justify-center gap-2">
             <button
               type="button"
               onClick={onOpenCharacters}
-              className="flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-[#0e1915]/92 px-2.5 py-2 text-xs font-semibold text-white transition-colors hover:border-amber-400/50 hover:bg-[#15241f]"
+              className="flex min-h-[42px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-[#0e1915]/92 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:border-amber-400/50 hover:bg-[#15241f]"
             >
               <User className="h-4 w-4 text-amber-400" />
               <span className="whitespace-nowrap">Runners</span>
@@ -131,7 +134,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             <button
               type="button"
               onClick={onOpenMissions}
-              className="flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-[#0e1915]/92 px-2.5 py-2 text-xs font-semibold text-white transition-colors hover:border-amber-400/50 hover:bg-[#15241f]"
+              className="flex min-h-[42px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-[#0e1915]/92 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:border-amber-400/50 hover:bg-[#15241f]"
             >
               <Target className="h-4 w-4 text-rose-400" />
               <span className="whitespace-nowrap">
@@ -142,7 +145,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             <button
               type="button"
               onClick={onOpenUpgrades}
-              className="flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-[#0e1915]/92 px-2.5 py-2 text-xs font-semibold text-white transition-colors hover:border-emerald-400/50 hover:bg-[#15241f]"
+              className="flex min-h-[42px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-[#0e1915]/92 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:border-emerald-400/50 hover:bg-[#15241f]"
             >
               <ArrowUpRight className="h-4 w-4 text-emerald-400" />
               <span className="whitespace-nowrap">Upgrades</span>
@@ -151,7 +154,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             <button
               type="button"
               onClick={onOpenHighScores}
-              className="flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-[#0e1915]/92 px-2.5 py-2 text-xs font-semibold text-white transition-colors hover:border-amber-400/50 hover:bg-[#15241f]"
+              className="flex min-h-[42px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-[#0e1915]/92 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:border-amber-400/50 hover:bg-[#15241f]"
             >
               <Trophy className="h-4 w-4 text-amber-400" />
               <span className="whitespace-nowrap">Scores</span>
@@ -160,7 +163,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             <button
               type="button"
               onClick={onOpenHowToPlay}
-              className="flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-[#0e1915]/92 px-2.5 py-2 text-xs font-semibold text-white transition-colors hover:border-cyan-400/50 hover:bg-[#15241f]"
+              className="flex min-h-[42px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-[#0e1915]/92 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:border-cyan-400/50 hover:bg-[#15241f]"
             >
               <BookOpen className="h-4 w-4 text-cyan-400" />
               <span className="whitespace-nowrap">Guide</span>
@@ -169,10 +172,19 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             <button
               type="button"
               onClick={onOpenSettings}
-              className="flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-[#0e1915]/92 px-2.5 py-2 text-xs font-semibold text-white transition-colors hover:border-white/35 hover:bg-[#15241f]"
+              className="flex min-h-[42px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-[#0e1915]/92 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:border-white/35 hover:bg-[#15241f]"
             >
               <Settings className="h-4 w-4 text-slate-300" />
               <span className="whitespace-nowrap">Settings</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenAbout}
+              className="flex min-h-[42px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-[#0e1915]/92 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:border-cyan-400/50 hover:bg-[#15241f]"
+            >
+              <Info className="h-4 w-4 text-cyan-400" />
+              <span className="whitespace-nowrap">About</span>
             </button>
           </div>
         </div>

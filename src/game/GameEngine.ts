@@ -56,6 +56,7 @@ interface BurstParticle {
 export interface EngineCallbacks {
   onHudUpdate: (snapshot: HudSnapshot) => void;
   onGameOver: (snapshot: HudSnapshot) => void;
+  onLoadProgress?: (percent: number, stage: string) => void;
   onReady: () => void;
   onWebGLError: (reason: string) => void;
 }
@@ -64,6 +65,12 @@ const _camTargetPos = new THREE.Vector3();
 const _camLookAt = new THREE.Vector3();
 const _targetBgColor = new THREE.Color();
 const _targetFogColor = new THREE.Color();
+
+function yieldFrame(): Promise<void> {
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => resolve());
+  });
+}
 
 function detectSoftwareWebGL(): boolean {
   try {
@@ -167,10 +174,12 @@ export class GameEngine {
     this.audio = new AudioEngine();
     this.audio.applySettings(settings);
 
-    this.init();
+    void this.initAsync();
   }
 
-  private init(): void {
+  private async initAsync(): Promise<void> {
+    this.callbacks.onLoadProgress?.(12, 'Initializing 3D renderer...');
+
     const testCanvas = document.createElement('canvas');
     const probe = testCanvas.getContext('webgl2') || testCanvas.getContext('webgl');
     if (!probe) {
@@ -192,6 +201,8 @@ export class GameEngine {
       this.callbacks.onWebGLError('Unable to initialize WebGL renderer.');
       return;
     }
+
+    if (this.disposed) return;
 
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -220,8 +231,12 @@ export class GameEngine {
       62,
       Math.max(1, this.container.clientWidth) / Math.max(1, this.container.clientHeight),
       0.1,
-      165
+      155
     );
+
+    this.callbacks.onLoadProgress?.(28, 'Setting up temple lighting...');
+    await yieldFrame();
+    if (this.disposed) return;
 
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
@@ -252,10 +267,18 @@ export class GameEngine {
     rimLight.position.set(-10, 10, -18);
     this.scene.add(rimLight);
 
+    this.callbacks.onLoadProgress?.(50, 'Crafting stone & jungle textures...');
+    await yieldFrame();
+    if (this.disposed) return;
+
     const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
     this.textures = createProceduralTextures(maxAniso);
     this.materials = createMaterialLibrary(this.textures, this.isSoftwareGl);
     this.envBuilder = new EnvironmentBuilder(this.materials);
+
+    this.callbacks.onLoadProgress?.(72, 'Rigging explorers & Temple Guardian...');
+    await yieldFrame();
+    if (this.disposed) return;
 
     this.player = new PlayerCharacter(this.materials);
     this.player.setCharacter(this.characterId);
@@ -266,11 +289,24 @@ export class GameEngine {
 
     this.particleGeo = new THREE.OctahedronGeometry(0.11, 0);
 
+    this.callbacks.onLoadProgress?.(88, 'Building ancient temple ruins...');
+    await yieldFrame();
+    if (this.disposed) return;
+
     this.resetWorld(true);
 
+    this.callbacks.onLoadProgress?.(96, 'Warming up shaders...');
     if (!this.isSoftwareGl) {
-      this.renderer.compile(this.scene, this.camera);
+      if (typeof this.renderer.compileAsync === 'function') {
+        await this.renderer.compileAsync(this.scene, this.camera);
+      } else {
+        this.renderer.compile(this.scene, this.camera);
+      }
     }
+    if (this.disposed) return;
+
+    this.renderer.render(this.scene, this.camera);
+    this.callbacks.onLoadProgress?.(100, 'Ready to run!');
 
     window.addEventListener('resize', this.handleResize);
     this.callbacks.onReady();

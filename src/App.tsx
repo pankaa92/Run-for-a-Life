@@ -4,6 +4,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AboutModal } from './components/AboutModal';
 import { CharactersModal } from './components/CharactersModal';
 import { GameHUD } from './components/GameHUD';
 import { GameOverModal } from './components/GameOverModal';
@@ -104,6 +105,8 @@ export default function App() {
   const engineRef = useRef<GameEngine | null>(null);
 
   const [phase, setPhase] = useState<GamePhase>('LOADING');
+  const [loadProgress, setLoadProgress] = useState(10);
+  const [loadStage, setLoadStage] = useState('Initializing 3D temple engine...');
   const [webGLError, setWebGLError] = useState<string | null>(null);
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
   const [gameOverSummary, setGameOverSummary] = useState<HudSnapshot>(INITIAL_HUD);
@@ -117,6 +120,7 @@ export default function App() {
   const [showHighScores, setShowHighScores] = useState(false);
   const [showHowToPlay, setShowHowToPlay] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showAbout, setShowAbout] = useState(false);
 
   const phaseRef = useRef<GamePhase>(phase);
   phaseRef.current = phase;
@@ -232,6 +236,10 @@ export default function App() {
               specialSectionsCleared: prev.missions.specialSectionsCleared + deltaSpecials,
             },
           });
+        },
+        onLoadProgress: (percent, stage) => {
+          setLoadProgress(percent);
+          setLoadStage(stage);
         },
         onReady: () => {
           setPhase('MENU');
@@ -351,6 +359,7 @@ export default function App() {
     setShowHighScores(false);
     setShowHowToPlay(false);
     setShowSettings(false);
+    setShowAbout(false);
     setIsNewBest(false);
     runCreditedRef.current = false;
     creditedTotalsRef.current = {
@@ -397,6 +406,7 @@ export default function App() {
     setShowHowToPlay(false);
     setShowMissions(false);
     setShowHighScores(false);
+    setShowAbout(false);
     setCharacterDrawerTab(null);
     setPhase('MENU');
     engineRef.current?.returnToMenu();
@@ -426,6 +436,10 @@ export default function App() {
         }
         if (showHowToPlay) {
           setShowHowToPlay(false);
+          return;
+        }
+        if (showAbout) {
+          setShowAbout(false);
           return;
         }
         if (phaseRef.current === 'PLAYING') {
@@ -475,6 +489,7 @@ export default function App() {
     characterDrawerTab,
     handlePause,
     handleResume,
+    showAbout,
     showHighScores,
     showHowToPlay,
     showMissions,
@@ -541,7 +556,9 @@ export default function App() {
 
       {webGLError && <WebGLFallback reason={webGLError} />}
 
-      {!webGLError && phase === 'LOADING' && <LoadingScreen />}
+      {!webGLError && phase === 'LOADING' && (
+        <LoadingScreen progress={loadProgress} stage={loadStage} />
+      )}
 
       {!webGLError && phase === 'MENU' && (
         <MainMenu
@@ -553,6 +570,7 @@ export default function App() {
           onOpenHighScores={() => setShowHighScores(true)}
           onOpenHowToPlay={() => setShowHowToPlay(true)}
           onOpenSettings={() => setShowSettings(true)}
+          onOpenAbout={() => setShowAbout(true)}
         />
       )}
 
@@ -629,6 +647,8 @@ export default function App() {
           onClose={() => setShowSettings(false)}
         />
       )}
+
+      {showAbout && <AboutModal onClose={() => setShowAbout(false)} />}
     </div>
   );
 }

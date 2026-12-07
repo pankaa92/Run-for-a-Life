@@ -1,6 +1,16 @@
 import React from 'react';
 
-export const LoadingScreen: React.FC = () => {
+interface LoadingScreenProps {
+  progress?: number;
+  stage?: string;
+}
+
+export const LoadingScreen: React.FC<LoadingScreenProps> = ({
+  progress = 12,
+  stage = 'Preparing ancient temple ruins...',
+}) => {
+  const clamped = Math.max(8, Math.min(100, Math.round(progress)));
+
   return (
     <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#080d0b] px-6 text-center">
       <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-2xl border border-amber-500/30 bg-[#101c18]">
@@ -28,12 +38,14 @@ export const LoadingScreen: React.FC = () => {
       <h1 className="font-display text-3xl font-bold tracking-wide text-white">
         Run for a Life
       </h1>
-      <p className="mt-2 text-sm text-slate-400">
-        Preparing ancient temple ruins and 3D world...
-      </p>
-      <div className="mt-6 h-1.5 w-56 overflow-hidden rounded-full bg-white/10">
-        <div className="h-full w-2/3 rounded-full bg-amber-500 transition-all duration-500" />
+      <p className="mt-2 text-sm text-slate-400">{stage}</p>
+      <div className="mt-6 h-1.5 w-60 overflow-hidden rounded-full bg-white/10">
+        <div
+          className="h-full rounded-full bg-amber-500 transition-[width] duration-200 ease-out"
+          style={{ width: `${clamped}%` }}
+        />
       </div>
+      <div className="font-mono-num mt-2 text-xs text-slate-500">{clamped}%</div>
     </div>
   );
 };
