@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   ActivePowerUp,
   BiomeType,
   CharacterId,
   GamePhase,
   GameSettings,
+  GraphicsSettings,
   HudSnapshot,
   PowerUpType,
   SpecialSectionType,
@@ -34,7 +34,13 @@ import {
   SUPER_JUMP_VELOCITY,
   getUpgradedDuration,
 } from './constants';
-import { createMaterialLibrary, disposeMaterialLibrary, MaterialLibrary } from './materials';
+import {
+  applyGraphicsToMaterials,
+  createMaterialLibrary,
+  disposeMaterialLibrary,
+  MaterialLibrary,
+} from './materials';
+import { EffectsManager } from './graphics/EffectsManager';
 import { EnvironmentBuilder, ObstacleInstance, TrackChunk } from './models/EnvironmentBuilder';
 import { PlayerCharacter } from './models/PlayerCharacter';
 import { TempleMonster } from './models/TempleMonster';
@@ -96,7 +102,9 @@ export class GameEngine {
   private scene!: THREE.Scene;
   private camera!: THREE.PerspectiveCamera;
   private dirLight!: THREE.DirectionalLight;
-  private envRT: THREE.WebGLRenderTarget | null = null;
+  private hemiLight!: THREE.HemisphereLight;
+  private rimLight!: THREE.DirectionalLight;
+  private effects!: EffectsManager;
   private isSoftwareGl = false;
 
   private textures!: ProceduralTextures;
@@ -116,6 +124,7 @@ export class GameEngine {
   private clock = new THREE.Clock();
   private phase: GamePhase = 'MENU';
   private settings: GameSettings;
+  private graphicsSettings: GraphicsSettings;
   private characterId: CharacterId;
   private upgrades: UpgradeLevels;
   private disposed = false;
@@ -162,12 +171,14 @@ export class GameEngine {
   constructor(
     container: HTMLElement,
     settings: GameSettings,
+    graphicsSettings: GraphicsSettings,
     characterId: CharacterId,
     upgrades: UpgradeLevels,
     callbacks: EngineCallbacks
   ) {
     this.container = container;
     this.settings = settings;
+    this.graphicsSettings = { ...graphicsSettings };
     this.characterId = characterId;
     this.upgrades = upgrades;
     this.callbacks = callbacks;
@@ -238,13 +249,8 @@ export class GameEngine {
     await yieldFrame();
     if (this.disposed) return;
 
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
-    this.scene.environment = this.envRT.texture;
-    pmrem.dispose();
-
-    const hemi = new THREE.HemisphereLight(0x8be9d0, 0x1a2618, 0.85);
-    this.scene.add(hemi);
+    this.hemiLight = new THREE.HemisphereLight(0x8be9d0, 0x1a2618, 0.85);
+    this.scene.add(this.hemiLight);
 
     this.dirLight = new THREE.DirectionalLight(0xffdfb3, 2.15);
     this.dirLight.position.set(14, 24, 12);
@@ -263,9 +269,9 @@ export class GameEngine {
     this.scene.add(this.dirLight);
     this.scene.add(this.dirLight.target);
 
-    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.72);
-    rimLight.position.set(-10, 10, -18);
-    this.scene.add(rimLight);
+    this.rimLight = new THREE.DirectionalLight(0x38bdf8, 0.72);
+    this.rimLight.position.set(-10, 10, -18);
+    this.scene.add(this.rimLight);
 
     this.callbacks.onLoadProgress?.(50, 'Crafting stone & jungle textures...');
     await yieldFrame();
@@ -274,6 +280,21 @@ export class GameEngine {
     const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
     this.textures = createProceduralTextures(maxAniso);
     this.materials = createMaterialLibrary(this.textures, this.isSoftwareGl);
+    this.effects = new EffectsManager(
+      this.scene,
+      this.renderer,
+      this.camera,
+      this.textures,
+      this.graphicsSettings,
+      this.isSoftwareGl
+    );
+    applyGraphicsToMaterials(this.materials, this.textures, this.graphicsSettings);
+    this.effects.applySettings(
+      this.graphicsSettings,
+      this.dirLight,
+      this.hemiLight,
+      this.rimLight
+    );
     this.envBuilder = new EnvironmentBuilder(this.materials);
 
     this.callbacks.onLoadProgress?.(72, 'Rigging explorers & Temple Guardian...');
@@ -305,7 +326,7 @@ export class GameEngine {
     }
     if (this.disposed) return;
 
-    this.renderer.render(this.scene, this.camera);
+    this.effects.render();
     this.callbacks.onLoadProgress?.(100, 'Ready to run!');
 
     window.addEventListener('resize', this.handleResize);
@@ -332,11 +353,27 @@ export class GameEngine {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+    this.effects?.resize(w, h);
   };
 
   public applySettings(settings: GameSettings): void {
     this.settings = settings;
     this.audio.applySettings(settings);
+  }
+
+  public applyGraphicsSettings(settings: GraphicsSettings): void {
+    this.graphicsSettings = { ...settings };
+    if (this.materials && this.textures) {
+      applyGraphicsToMaterials(this.materials, this.textures, this.graphicsSettings);
+    }
+    if (this.effects && this.dirLight && this.hemiLight && this.rimLight) {
+      this.effects.applySettings(
+        this.graphicsSettings,
+        this.dirLight,
+        this.hemiLight,
+        this.rimLight
+      );
+    }
   }
 
   public setCharacterAndUpgrades(characterId: CharacterId, upgrades: UpgradeLevels): void {
@@ -646,7 +683,10 @@ export class GameEngine {
     }
 
     this.updateParticles(dt);
-    this.renderer.render(this.scene, this.camera);
+    const curChunk = this.getCurrentChunk();
+    const curBiome: BiomeType = curChunk ? curChunk.biome : 'JUNGLE_TEMPLE';
+    this.effects?.update(dt, elapsed, this.playerZ, this.speed, curBiome);
+    this.effects?.render();
     this.scheduleNextTick();
   };
 
@@ -655,12 +695,18 @@ export class GameEngine {
     _targetBgColor.setHex(cfg.skyHex);
     _targetFogColor.setHex(cfg.fogHex);
 
+    if (this.graphicsSettings.nightHdri) {
+      _targetBgColor.multiplyScalar(0.55);
+      _targetFogColor.multiplyScalar(0.62);
+    }
+
     const bg = this.scene.background as THREE.Color;
     bg.lerp(_targetBgColor, Math.min(1, dt * 2.2));
 
     const fog = this.scene.fog as THREE.FogExp2;
     fog.color.lerp(_targetFogColor, Math.min(1, dt * 2.2));
-    fog.density = THREE.MathUtils.damp(fog.density, cfg.fogDensity, 2.2, dt);
+    const fogMult = this.effects ? this.effects.getFogMultiplier() : 1.0;
+    fog.density = THREE.MathUtils.damp(fog.density, cfg.fogDensity * fogMult, 2.2, dt);
   }
 
   private updateChunkTurnVisibility(): void {
@@ -1413,9 +1459,9 @@ export class GameEngine {
       (p.mesh.material as THREE.Material).dispose();
     }
 
+    this.effects?.dispose();
     if (this.materials) disposeMaterialLibrary(this.materials);
     if (this.textures) disposeProceduralTextures(this.textures);
-    if (this.envRT) this.envRT.dispose();
 
     if (this.renderer) {
       this.renderer.dispose();

@@ -7,6 +7,7 @@ import {
   Info,
   Play,
   Settings,
+  Sparkles,
   Target,
   Trophy,
   User,
@@ -23,6 +24,7 @@ interface MainMenuProps {
   onOpenHighScores: () => void;
   onOpenHowToPlay: () => void;
   onOpenSettings: () => void;
+  onOpenGraphics: () => void;
   onOpenAbout: () => void;
 }
 
@@ -35,6 +37,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   onOpenHighScores,
   onOpenHowToPlay,
   onOpenSettings,
+  onOpenGraphics,
   onOpenAbout,
 }) => {
   const activeChar = CHARACTERS[progress.selectedCharacter];
@@ -176,6 +179,15 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             >
               <Settings className="h-4 w-4 text-slate-300" />
               <span className="whitespace-nowrap">Settings</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenGraphics}
+              className="flex min-h-[42px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-amber-500/35 bg-[#0e1915]/92 px-3.5 py-2 text-xs font-semibold text-amber-200 transition-colors hover:border-amber-400 hover:bg-[#15241f]"
+            >
+              <Sparkles className="h-4 w-4 text-amber-400" />
+              <span className="whitespace-nowrap">Graphics</span>
             </button>
 
             <button

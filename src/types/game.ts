@@ -152,3 +152,36 @@ export interface PowerUpMeta {
   accentHex: number;
   duration: number;
 }
+
+export type GraphicsPresetId = 'balanced' | 'nightSteam' | 'wetRuins' | 'custom';
+
+export interface GraphicsSettings {
+  preset: GraphicsPresetId;
+  // Core 12 Graphics Effects
+  proceduralNoise: boolean;
+  normalMaps: boolean;
+  roughnessMap: boolean;
+  ambientOcclusion: boolean;
+  hdri: boolean;
+  softShadows: boolean;
+  planarReflection: boolean;
+  subsurfaceScattering: boolean;
+  particles: boolean;
+  volumetricLight: boolean;
+  motionBlur: boolean;
+  colorGrade: boolean;
+  // Stack-specific Effects (Night Steam & Wet Ruins)
+  highPolyGeometry: boolean;
+  nightHdri: boolean;
+  practicalLights: boolean;
+  volumetricSteam: boolean;
+  rainParticles: boolean;
+  wetReflections: boolean;
+  bloom: boolean;
+  volumetricFog: boolean;
+  // Tuning Sliders (0..1)
+  bloomStrength: number;
+  colorGradeStrength: number;
+  rainIntensity: number;
+}
+

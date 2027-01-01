@@ -8,6 +8,7 @@ import { AboutModal } from './components/AboutModal';
 import { CharactersModal } from './components/CharactersModal';
 import { GameHUD } from './components/GameHUD';
 import { GameOverModal } from './components/GameOverModal';
+import { GraphicsPanel } from './components/GraphicsPanel';
 import { HighScoresModal } from './components/HighScoresModal';
 import { HowToPlayModal } from './components/HowToPlayModal';
 import { LoadingScreen } from './components/LoadingScreen';
@@ -18,8 +19,10 @@ import { SettingsModal } from './components/SettingsModal';
 import { WebGLFallback } from './components/WebGLFallback';
 import {
   CHARACTERS,
+  DEFAULT_GRAPHICS_SETTINGS,
   DEFAULT_PROGRESS,
   DEFAULT_SETTINGS,
+  GRAPHICS_STORAGE_KEY,
   MAX_UPGRADE_LEVEL,
   MISSIONS,
   PROGRESS_STORAGE_KEY,
@@ -31,6 +34,7 @@ import {
   CharacterId,
   GamePhase,
   GameSettings,
+  GraphicsSettings,
   HighScoreRecord,
   HudSnapshot,
   PlayerProgress,
@@ -69,6 +73,16 @@ function loadStoredSettings(): GameSettings {
     return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
   } catch {
     return DEFAULT_SETTINGS;
+  }
+}
+
+function loadStoredGraphics(): GraphicsSettings {
+  try {
+    const raw = localStorage.getItem(GRAPHICS_STORAGE_KEY);
+    if (!raw) return DEFAULT_GRAPHICS_SETTINGS;
+    return { ...DEFAULT_GRAPHICS_SETTINGS, ...JSON.parse(raw) };
+  } catch {
+    return DEFAULT_GRAPHICS_SETTINGS;
   }
 }
 
@@ -113,6 +127,9 @@ export default function App() {
   const [isNewBest, setIsNewBest] = useState(false);
 
   const [settings, setSettings] = useState<GameSettings>(() => loadStoredSettings());
+  const [graphicsSettings, setGraphicsSettings] = useState<GraphicsSettings>(() =>
+    loadStoredGraphics()
+  );
   const [progress, setProgress] = useState<PlayerProgress>(() => loadStoredProgress());
 
   const [characterDrawerTab, setCharacterDrawerTab] = useState<'CHARACTERS' | 'UPGRADES' | null>(null);
@@ -120,6 +137,7 @@ export default function App() {
   const [showHighScores, setShowHighScores] = useState(false);
   const [showHowToPlay, setShowHowToPlay] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showGraphics, setShowGraphics] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
 
   const phaseRef = useRef<GamePhase>(phase);
@@ -161,6 +179,7 @@ export default function App() {
     const engine = new GameEngine(
       container,
       settings,
+      graphicsSettings,
       progress.selectedCharacter,
       progress.upgrades,
       {
@@ -270,6 +289,16 @@ export default function App() {
     }
   }, []);
 
+  const handleGraphicsChange = useCallback((next: GraphicsSettings) => {
+    setGraphicsSettings(next);
+    engineRef.current?.applyGraphicsSettings(next);
+    try {
+      localStorage.setItem(GRAPHICS_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore
+    }
+  }, []);
+
   const handleResetHighScore = useCallback(() => {
     saveProgress(DEFAULT_PROGRESS);
   }, [saveProgress]);
@@ -359,6 +388,7 @@ export default function App() {
     setShowHighScores(false);
     setShowHowToPlay(false);
     setShowSettings(false);
+    setShowGraphics(false);
     setShowAbout(false);
     setIsNewBest(false);
     runCreditedRef.current = false;
@@ -397,12 +427,14 @@ export default function App() {
   const handleResume = useCallback(() => {
     if (phaseRef.current !== 'PAUSED') return;
     setShowSettings(false);
+    setShowGraphics(false);
     setPhase('PLAYING');
     engineRef.current?.setPhase('PLAYING');
   }, []);
 
   const handleReturnToMenu = useCallback(() => {
     setShowSettings(false);
+    setShowGraphics(false);
     setShowHowToPlay(false);
     setShowMissions(false);
     setShowHighScores(false);
@@ -428,6 +460,10 @@ export default function App() {
         }
         if (showHighScores) {
           setShowHighScores(false);
+          return;
+        }
+        if (showGraphics) {
+          setShowGraphics(false);
           return;
         }
         if (showSettings) {
@@ -490,6 +526,7 @@ export default function App() {
     handlePause,
     handleResume,
     showAbout,
+    showGraphics,
     showHighScores,
     showHowToPlay,
     showMissions,
@@ -570,6 +607,7 @@ export default function App() {
           onOpenHighScores={() => setShowHighScores(true)}
           onOpenHowToPlay={() => setShowHowToPlay(true)}
           onOpenSettings={() => setShowSettings(true)}
+          onOpenGraphics={() => setShowGraphics(true)}
           onOpenAbout={() => setShowAbout(true)}
         />
       )}
@@ -580,6 +618,7 @@ export default function App() {
           characterId={progress.selectedCharacter}
           showTouchControls={settings.showTouchControls}
           onPause={handlePause}
+          onOpenGraphics={() => setShowGraphics((v) => !v)}
           onActivateSkill={() => engineRef.current?.activateSignaturePower()}
           onMoveLeft={() => engineRef.current?.moveLeft()}
           onMoveRight={() => engineRef.current?.moveRight()}
@@ -592,6 +631,7 @@ export default function App() {
         <PauseModal
           onResume={handleResume}
           onRestart={handlePlay}
+          onGraphics={() => setShowGraphics(true)}
           onSettings={() => setShowSettings(true)}
           onMainMenu={handleReturnToMenu}
         />
@@ -645,6 +685,14 @@ export default function App() {
           onChange={handleSettingsChange}
           onResetHighScore={handleResetHighScore}
           onClose={() => setShowSettings(false)}
+        />
+      )}
+
+      {showGraphics && (
+        <GraphicsPanel
+          settings={graphicsSettings}
+          onChange={handleGraphicsChange}
+          onClose={() => setShowGraphics(false)}
         />
       )}
 

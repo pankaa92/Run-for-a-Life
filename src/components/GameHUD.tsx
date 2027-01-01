@@ -22,6 +22,7 @@ interface GameHUDProps {
   characterId: CharacterId;
   showTouchControls: boolean;
   onPause: () => void;
+  onOpenGraphics: () => void;
   onActivateSkill: () => void;
   onMoveLeft: () => void;
   onMoveRight: () => void;
@@ -49,6 +50,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   characterId,
   showTouchControls,
   onPause,
+  onOpenGraphics,
   onActivateSkill,
   onMoveLeft,
   onMoveRight,
@@ -134,6 +136,15 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               </div>
             )}
           </div>
+
+          <button
+            type="button"
+            aria-label="Graphics & FX"
+            onClick={onOpenGraphics}
+            className="pointer-events-auto flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-amber-500/35 bg-[#0b1310]/92 text-amber-300 transition-colors hover:border-amber-400 hover:bg-[#14221d] focus-visible:outline-2 focus-visible:outline-amber-400"
+          >
+            <Sparkles className="h-5 w-5" />
+          </button>
 
           <button
             type="button"

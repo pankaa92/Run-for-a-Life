@@ -20,6 +20,14 @@ export interface ProceduralTextures {
   contactShadow: THREE.CanvasTexture;
   glowSprite: THREE.CanvasTexture;
   bark: THREE.CanvasTexture;
+  // PBR & Atmospheric textures
+  proceduralNoise: THREE.CanvasTexture;
+  stoneNormal: THREE.CanvasTexture;
+  wallNormal: THREE.CanvasTexture;
+  stoneRoughness: THREE.CanvasTexture;
+  stoneAO: THREE.CanvasTexture;
+  nightSkyEnv: THREE.CanvasTexture;
+  steamSprite: THREE.CanvasTexture;
 }
 
 function configureTexture(
@@ -36,9 +44,53 @@ function configureTexture(
   tex.anisotropy = Math.min(maxAniso, 4);
   if (isColor) {
     tex.colorSpace = THREE.SRGBColorSpace;
+  } else {
+    tex.colorSpace = THREE.NoColorSpace;
   }
   tex.needsUpdate = true;
   return tex;
+}
+
+function buildNormalFromHeight(
+  height: Float32Array,
+  size: number,
+  strength: number
+): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const img = ctx.createImageData(size, size);
+  const d = img.data;
+
+  const sample = (x: number, y: number) => {
+    const wx = ((x % size) + size) % size;
+    const wy = ((y % size) + size) % size;
+    return height[wy * size + wx];
+  };
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const l = sample(x - 1, y);
+      const r = sample(x + 1, y);
+      const u = sample(x, y - 1);
+      const b = sample(x, y + 1);
+      let nx = (l - r) * strength;
+      let ny = (u - b) * strength;
+      let nz = 1.0;
+      const invLen = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz);
+      nx *= invLen;
+      ny *= invLen;
+      nz *= invLen;
+      const idx = (y * size + x) * 4;
+      d[idx] = Math.round((nx * 0.5 + 0.5) * 255);
+      d[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+      d[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+      d[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas;
 }
 
 export function createProceduralTextures(maxAniso: number): ProceduralTextures {
@@ -258,6 +310,190 @@ export function createProceduralTextures(maxAniso: number): ProceduralTextures {
   }
   const bark = configureTexture(bkCanvas, maxAniso, 1, 2, true);
 
+  // 11. Procedural fBm Value Noise (128x128, linear)
+  const nSize = 128;
+  const noiseField = new Float32Array(nSize * nSize);
+  const lattice = new Float32Array(16 * 16);
+  for (let i = 0; i < lattice.length; i++) lattice[i] = rand();
+
+  const sampleLattice = (gx: number, gy: number, period: number) => {
+    const x0 = Math.floor(gx);
+    const y0 = Math.floor(gy);
+    const fx = gx - x0;
+    const fy = gy - y0;
+    const sx = fx * fx * (3 - 2 * fx);
+    const sy = fy * fy * (3 - 2 * fy);
+    const wrap = (v: number) => ((v % period) + period) % period;
+    const i00 = lattice[(wrap(y0) % 16) * 16 + (wrap(x0) % 16)];
+    const i10 = lattice[(wrap(y0) % 16) * 16 + (wrap(x0 + 1) % 16)];
+    const i01 = lattice[(wrap(y0 + 1) % 16) * 16 + (wrap(x0) % 16)];
+    const i11 = lattice[(wrap(y0 + 1) % 16) * 16 + (wrap(x0 + 1) % 16)];
+    const a = i00 + (i10 - i00) * sx;
+    const b = i01 + (i11 - i01) * sx;
+    return a + (b - a) * sy;
+  };
+
+  const noiseCanvas = document.createElement('canvas');
+  noiseCanvas.width = nSize;
+  noiseCanvas.height = nSize;
+  const nctx = noiseCanvas.getContext('2d')!;
+  const nImg = nctx.createImageData(nSize, nSize);
+  for (let y = 0; y < nSize; y++) {
+    for (let x = 0; x < nSize; x++) {
+      const u = x / nSize;
+      const v = y / nSize;
+      const fbm =
+        sampleLattice(u * 4, v * 4, 4) * 0.52 +
+        sampleLattice(u * 8, v * 8, 8) * 0.3 +
+        sampleLattice(u * 16, v * 16, 16) * 0.18;
+      noiseField[y * nSize + x] = fbm;
+      const g = Math.max(0, Math.min(255, Math.round(fbm * 255)));
+      const idx = (y * nSize + x) * 4;
+      nImg.data[idx] = g;
+      nImg.data[idx + 1] = g;
+      nImg.data[idx + 2] = g;
+      nImg.data[idx + 3] = 255;
+    }
+  }
+  nctx.putImageData(nImg, 0, 0);
+  const proceduralNoise = configureTexture(noiseCanvas, maxAniso, 1, 3, false);
+
+  // 12. Stone Road Height -> Normal, Roughness & AO maps (128x128, linear)
+  const stoneHeight = new Float32Array(nSize * nSize);
+  const roughCanvas = document.createElement('canvas');
+  roughCanvas.width = nSize;
+  roughCanvas.height = nSize;
+  const rgCtx = roughCanvas.getContext('2d')!;
+  const rgImg = rgCtx.createImageData(nSize, nSize);
+
+  const aoCanvas = document.createElement('canvas');
+  aoCanvas.width = nSize;
+  aoCanvas.height = nSize;
+  const aoCtx = aoCanvas.getContext('2d')!;
+  const aoImg = aoCtx.createImageData(nSize, nSize);
+
+  const cellWC = nSize / 3;
+  const cellHC = nSize / 8;
+  for (let y = 0; y < nSize; y++) {
+    for (let x = 0; x < nSize; x++) {
+      const lx = x % cellWC;
+      const ly = y % cellHC;
+      const edgeX = Math.min(lx, cellWC - lx);
+      const edgeY = Math.min(ly, cellHC - ly);
+      const seam = Math.min(1, Math.min(edgeX, edgeY) / 2.6);
+      const noise = noiseField[y * nSize + x];
+      const h = seam * (0.68 + noise * 0.32);
+      stoneHeight[y * nSize + x] = h;
+
+      // Wet puddle patches have much lower roughness than dry stone edges
+      const puddleMask = noise > 0.56 ? (noise - 0.56) * 2.2 : 0;
+      const roughVal = Math.max(0.14, Math.min(0.95, 0.84 - puddleMask * 0.6 + (1 - seam) * 0.14));
+      const aoVal = Math.max(0.28, Math.min(1.0, 0.42 + seam * 0.5 + noise * 0.1));
+
+      const idx = (y * nSize + x) * 4;
+      const rByte = Math.round(roughVal * 255);
+      rgImg.data[idx] = rByte;
+      rgImg.data[idx + 1] = rByte;
+      rgImg.data[idx + 2] = rByte;
+      rgImg.data[idx + 3] = 255;
+
+      const aByte = Math.round(aoVal * 255);
+      aoImg.data[idx] = aByte;
+      aoImg.data[idx + 1] = aByte;
+      aoImg.data[idx + 2] = aByte;
+      aoImg.data[idx + 3] = 255;
+    }
+  }
+  rgCtx.putImageData(rgImg, 0, 0);
+  aoCtx.putImageData(aoImg, 0, 0);
+
+  const stoneNormal = configureTexture(
+    buildNormalFromHeight(stoneHeight, nSize, 3.8),
+    maxAniso,
+    1,
+    3,
+    false
+  );
+  const stoneRoughness = configureTexture(roughCanvas, maxAniso, 1, 3, false);
+  const stoneAO = configureTexture(aoCanvas, maxAniso, 1, 3, false);
+
+  // 13. Carved Temple Wall Normal Map (128x128, linear)
+  const wallHeight = new Float32Array(nSize * nSize);
+  for (let y = 0; y < nSize; y++) {
+    const row = Math.floor(y / 16);
+    const offset = (row % 2) * 16;
+    for (let x = 0; x < nSize; x++) {
+      const lx = (x + offset) % 32;
+      const ly = y % 16;
+      const edge = Math.min(Math.min(lx, 32 - lx), Math.min(ly, 16 - ly));
+      const seam = Math.min(1, edge / 2.2);
+      const inset = lx > 5 && lx < 27 && ly > 4 && ly < 12 ? 0.86 : 1.0;
+      wallHeight[y * nSize + x] = seam * inset * (0.72 + noiseField[y * nSize + x] * 0.28);
+    }
+  }
+  const wallNormal = configureTexture(
+    buildNormalFromHeight(wallHeight, nSize, 4.2),
+    maxAniso,
+    2,
+    2,
+    false
+  );
+
+  // 14. Night HDRI Equirectangular Canvas (256x128) for PMREM Night Environment
+  const nightCanvas = document.createElement('canvas');
+  nightCanvas.width = 256;
+  nightCanvas.height = 128;
+  const nyCtx = nightCanvas.getContext('2d')!;
+  const skyGrad = nyCtx.createLinearGradient(0, 0, 0, 128);
+  skyGrad.addColorStop(0.0, '#040a18');
+  skyGrad.addColorStop(0.32, '#0c1f3a');
+  skyGrad.addColorStop(0.5, '#193548');
+  skyGrad.addColorStop(0.62, '#1f2622');
+  skyGrad.addColorStop(1.0, '#070a0d');
+  nyCtx.fillStyle = skyGrad;
+  nyCtx.fillRect(0, 0, 256, 128);
+
+  // Bright cool moon disc for crisp wet reflections
+  const moonGrad = nyCtx.createRadialGradient(178, 28, 2, 178, 28, 28);
+  moonGrad.addColorStop(0, 'rgba(224, 244, 255, 1)');
+  moonGrad.addColorStop(0.3, 'rgba(125, 211, 252, 0.55)');
+  moonGrad.addColorStop(1, 'rgba(14, 165, 233, 0)');
+  nyCtx.fillStyle = moonGrad;
+  nyCtx.fillRect(145, 0, 65, 65);
+
+  // Warm torch horizon bounce glow
+  const torchGrad = nyCtx.createRadialGradient(64, 62, 4, 64, 62, 42);
+  torchGrad.addColorStop(0, 'rgba(251, 146, 60, 0.72)');
+  torchGrad.addColorStop(0.5, 'rgba(217, 119, 6, 0.28)');
+  torchGrad.addColorStop(1, 'rgba(217, 119, 6, 0)');
+  nyCtx.fillStyle = torchGrad;
+  nyCtx.fillRect(18, 18, 92, 92);
+
+  // Subtle crisp stars
+  for (let i = 0; i < 48; i++) {
+    nyCtx.fillStyle = `rgba(226, 238, 255, ${0.35 + rand() * 0.6})`;
+    nyCtx.fillRect(rand() * 256, rand() * 52, 1.2, 1.2);
+  }
+  const nightSkyEnv = new THREE.CanvasTexture(nightCanvas);
+  nightSkyEnv.mapping = THREE.EquirectangularReflectionMapping;
+  nightSkyEnv.colorSpace = THREE.SRGBColorSpace;
+  nightSkyEnv.needsUpdate = true;
+
+  // 15. Soft Volumetric Steam Sprite (64x64)
+  const stCanvas = document.createElement('canvas');
+  stCanvas.width = 64;
+  stCanvas.height = 64;
+  const stCtx = stCanvas.getContext('2d')!;
+  const stGrad = stCtx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  stGrad.addColorStop(0, 'rgba(210, 232, 240, 0.62)');
+  stGrad.addColorStop(0.45, 'rgba(175, 206, 222, 0.26)');
+  stGrad.addColorStop(1, 'rgba(150, 190, 210, 0)');
+  stCtx.fillStyle = stGrad;
+  stCtx.fillRect(0, 0, 64, 64);
+  const steamSprite = new THREE.CanvasTexture(stCanvas);
+  steamSprite.colorSpace = THREE.SRGBColorSpace;
+  steamSprite.needsUpdate = true;
+
   return {
     stoneRoad,
     templeWall,
@@ -269,6 +505,13 @@ export function createProceduralTextures(maxAniso: number): ProceduralTextures {
     contactShadow,
     glowSprite,
     bark,
+    proceduralNoise,
+    stoneNormal,
+    wallNormal,
+    stoneRoughness,
+    stoneAO,
+    nightSkyEnv,
+    steamSprite,
   };
 }
 

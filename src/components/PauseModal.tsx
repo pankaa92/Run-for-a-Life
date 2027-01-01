@@ -1,9 +1,10 @@
 import React from 'react';
-import { Home, Play, RotateCcw, Settings } from 'lucide-react';
+import { Home, Play, RotateCcw, Settings, Sparkles } from 'lucide-react';
 
 interface PauseModalProps {
   onResume: () => void;
   onRestart: () => void;
+  onGraphics: () => void;
   onSettings: () => void;
   onMainMenu: () => void;
 }
@@ -11,6 +12,7 @@ interface PauseModalProps {
 export const PauseModal: React.FC<PauseModalProps> = ({
   onResume,
   onRestart,
+  onGraphics,
   onSettings,
   onMainMenu,
 }) => {
@@ -41,6 +43,15 @@ export const PauseModal: React.FC<PauseModalProps> = ({
           >
             <RotateCcw className="h-4 w-4 text-cyan-400" />
             <span>Restart Run</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onGraphics}
+            className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-amber-500/35 bg-[#13201c] px-5 py-2.5 text-sm font-semibold text-amber-200 transition-colors hover:bg-[#1a2b26]"
+          >
+            <Sparkles className="h-4 w-4 text-amber-400" />
+            <span>Graphics &amp; FX</span>
           </button>
 
           <button
